@@ -1,6 +1,6 @@
 # Bicycle Rental
 
-A PostgreSQL 18 database project using Docker and Flyway for a bicycle sharing system. The migrations (`V001`-`V030`) create the `bicycle_rental` schema: accounts and riders, stations and bicycles, rentals and simulated payments, fault reports and maintenance, bicycle transfers, an audit log, and the application and setup roles. All functionality is exposed as database functions. Everyone runs their own database; Git shares the SQL changes.
+A PostgreSQL 18 database project using Docker and Flyway for a bicycle sharing system. The migrations (`V001`-`V031`) create the `bicycle_rental` schema: accounts and riders, stations and bicycles, rentals and simulated payments, fault reports and maintenance, bicycle transfers, an audit log, and the application and setup roles. All functionality is exposed as database functions. Everyone runs their own database; Git shares the SQL changes.
 
 The commands below use **PowerShell**. Run them from the project folder containing [compose.yml](compose.yml). Replace anything in `<angle-brackets>` with your own value before running a command.
 
@@ -84,7 +84,7 @@ docker compose run --rm flyway validate
 docker compose run --rm flyway info
 ```
 
-All three commands should finish successfully. `flyway info` should list versions `001` through `030` as **Success**, with no pending migrations (plus any newer migrations the team adds after `030`). Flyway stores its history in `public.flyway_schema_history`; project tables are in `bicycle_rental`.
+All three commands should finish successfully. `flyway info` should list versions `001` through `031` as **Success**, with no pending migrations (plus any newer migrations the team adds after `031`). Flyway stores its history in `public.flyway_schema_history`; project tables are in `bicycle_rental`.
 
 | Versions | What they add |
 | --- | --- |
@@ -96,6 +96,7 @@ All three commands should finish successfully. `flyway info` should list version
 | `021` | Bicycle transfers between stations and the movement history |
 | `022`-`024` | Access control: `bicycle_app` and `bicycle_setup` roles, hardened setup guard, remaining operations (tariffs, retention purge, reset) |
 | `025`-`030` | Audit completion and routine privilege clean-up |
+| `031` | Staff bicycle lookup (`list_bicycles`) |
 
 ### 6. Open the database
 
@@ -138,7 +139,7 @@ The output ends with `BEGIN`, `SET`, `SET`, `DO`, `COMMIT` and two small tables:
 
 After seeding there are 6 accounts, 5 stations, and 10 bicycles.
 
-These passwords are fixed and public. Use the demo seed only on a local or throwaway database. Check the result with:
+Check the result with:
 
 ```sql
 SELECT account_id, email, role FROM bicycle_rental.account ORDER BY account_id;
@@ -170,7 +171,7 @@ Use a new branch name for each task. Pulling Git changes downloads migration fil
 
 ### 2. Make your SQL change
 
-Agree on the next available version with the team. Versions `001` through `030` already exist. Create a new SQL file in [db/migrations](db/migrations), for example `V031_short_description.sql` if that version has not been reserved.
+Agree on the next available version with the team. Versions `001` through `031` already exist. Create a new SQL file in [db/migrations](db/migrations), for example `V032_short_description.sql` if that version has not been reserved.
 
 Use **one underscore** between the version and description. Write project objects with the `bicycle_rental.` schema prefix. Preserve migrations already merged or shared; add a new migration to change their result. Changes made only in a database GUI will not reach your friends.
 
