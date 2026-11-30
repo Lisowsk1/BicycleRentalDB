@@ -148,58 +148,9 @@ SELECT account_id, email, role FROM bicycle_rental.account ORDER BY account_id;
 
 The migrations create two roles that cannot log in by themselves. [Access control](docs/access-control.md) explains them in full.
 
-| Role | Used by | Can do |
-| --- | --- | --- |
-| `bicycle_app` | The application backend (riders and staff act through it) | Call the operation functions and `submit_payment`. It has no table privileges, so every change goes through a function that checks the caller and writes the audit entry. |
-| `bicycle_setup` | Administrators | Setup operations: `provision_staff`, `configure_tariffs`, `purge_expired_records`, `reset_baseline`, and the privileged data path used by seeds. |
-
-Nobody has execute rights by default (`PUBLIC` is revoked), so each real login must be a member of one of these roles. Create them with your own passwords:
-
-```powershell
-$sql = @'
-CREATE ROLE app_login   LOGIN PASSWORD '<app-password>'   IN ROLE bicycle_app;
-CREATE ROLE setup_login LOGIN PASSWORD '<setup-password>' IN ROLE bicycle_setup;
-'@
-$sql | docker compose exec -T db sh -c 'psql --username=$POSTGRES_USER --dbname=$POSTGRES_DB --set=ON_ERROR_STOP=1'
-```
-
-Then connect from a database client with the same connection table as in step 6, using `app_login` or `setup_login` as the username. The logins are not part of the migrations on purpose: passwords do not belong in version control.
-
-To try a role without creating a login, switch to it inside the `psql` session from step 6:
-
-```sql
-SET ROLE bicycle_app;
-SELECT * FROM bicycle_rental.rental;                    -- ERROR: permission denied for table rental
-SELECT bicycle_type, price_per_block FROM bicycle_rental.get_active_tariffs(1);   -- works (account 1 is Jan)
-RESET ROLE;
-
-SELECT has_function_privilege('bicycle_app',   'bicycle_rental.provision_staff(text,text,text,text)', 'EXECUTE') AS app_can_provision,
-       has_function_privilege('bicycle_setup', 'bicycle_rental.provision_staff(text,text,text,text)', 'EXECUTE') AS setup_can_provision;
-```
-
-The last query returns `f | t`: only `bicycle_setup` can create staff accounts.
-
 ### 9. Run the demonstration queries
 
-[db/seeds/demo_queries.sql](db/seeds/demo_queries.sql) walks through every major workflow as the application role, with commented expected output for each step:
-
-```powershell
-Get-Content -Raw db/seeds/demo_queries.sql | docker compose exec -T db sh -c 'psql --username=$POSTGRES_USER --dbname=$POSTGRES_DB --set=ON_ERROR_STOP=1'
-```
-
-| Section | Workflow | Main functions |
-| --- | --- | --- |
-| 1 | Sign-in and rider profile lookup | `authenticate_account`, `get_account`, `list_riders` |
-| 2 | Station availability and active tariffs | `get_station_availability`, `get_active_tariffs` |
-| 3 | Rental lifecycle | `check_rental_eligibility`, `start_rental`, `get_active_rental`, `return_rental`, `get_rental_history` |
-| 4 | Simulated payment flow, including recovery of an uncertain payment | `request_payment`, `CALL submit_payment`, `get_rental_payment` |
-| 5 | Staff operations | `block_rider`, `search_active_rentals`, `staff_return_rental`, `transfer_bicycle`, `get_bicycle_movement_history` |
-| 6 | Fault and maintenance workflow | `submit_fault_report`, `open_maintenance_job`, `add_maintenance_task`, `complete_maintenance_job`, `handover_to_maintenance`, `return_from_maintenance` |
-| 7 | Usage statistics and the audit log | `get_usage_statistics`, `get_station_pair_statistics`, `list_audit_entries_with_details` |
-| 8 | Business-rule rejections | Each statement must fail with the stated error, for example a blocked rider starting a rental, or a `DELETE` on `audit_entry` or `rental` |
-
-The script ends with `>> Done. All demonstration queries ran.` It can be run again; fleet positions and rider status are restored, while history (rentals, payments, audit entries) grows because it is append-only by design.
-
+The demonstration queries walk through every major workflow as the application role. [Demonstration queries](docs/demonstration-queries.md) explains each section and how to run it.
 
 ## Work on the project
 
@@ -264,7 +215,7 @@ Your database data stays saved. Next time, start Docker Desktop and run `docker 
 - [Database operations reference](docs/operations.md): every function and procedure, who may call it, and what it returns
 - [Data dictionary](docs/data-dictionary.md)
 - [Requirement checklist](docs/requirement-checklist.md)
-- [Demonstration queries](db/seeds/demo_queries.sql) and the [demo seed](db/seeds/demo_seed.sql)
+- [Demonstration queries](docs/demonstration-queries.md): the [script](db/seeds/demo_queries.sql) and what it shows; also the [demo seed](db/seeds/demo_seed.sql)
 - [Entity-relationship diagram](docs/diagrams/Bike%20Rental%20v2%20ERD.mmd)
 - Requirements: [docs/requirements](docs/requirements/Bicycle_Rental_V2.pdf)
 
