@@ -6,7 +6,7 @@ See [Access control](access-control.md) for role boundaries, [Bicycle movements]
 
 ## Runnable operation examples (U-003)
 
-After running all Flyway migrations (`V001`-`V030`), the baseline seed (`V003` and `V013`) provides two active tariffs (`regular` at `2.50 PLN / 900s`, `electric` at `4.50 PLN / 900s`), two stations (`Central Station` and `Market Square`), an active rider (`jan.kowalski@bicyclerental.local`), and an available regular bicycle (`BIKE-REG-001` at `Market Square`).
+After running all Flyway migrations (`V001`-`V031`), the baseline seed (`V003` and `V013`) provides two active tariffs (`regular` at `2.50 PLN / 900s`, `electric` at `4.50 PLN / 900s`), two stations (`Central Station` and `Market Square`), an active rider (`jan.kowalski@bicyclerental.local`), and an available regular bicycle (`BIKE-REG-001` at `Market Square`).
 
 ```sql
 -- 1. Query station availability (returns regular and electric counts per station)
@@ -39,7 +39,16 @@ SELECT (details).rental_id,
              AND end_time IS NULL),
          (SELECT station_id FROM bicycle_rental.station WHERE name = 'Central Station')
        );
+
+-- 4. Find a bicycle id by the identifier on its frame (staff only; most staff operations take the numeric id)
+SELECT bicycle_id, identifier, bicycle_type, placement, station_name, battery_percentage
+  FROM bicycle_rental.list_bicycles(
+         (SELECT account_id FROM bicycle_rental.account WHERE email = 'anna.nowak@bicyclerental.local'),
+         'BIKE-REG-001'
+       );
 ```
+
+Example 4 needs a staff account. The baseline has none, so load the demo seed first (README step 7), which creates `anna.nowak@bicyclerental.local`.
 
 ---
 
@@ -62,6 +71,7 @@ SELECT (details).rental_id,
 | `update_station(p_actor_id bigint, p_station_id bigint, p_name text DEFAULT NULL, p_address text DEFAULT NULL, p_latitude numeric DEFAULT NULL, p_longitude numeric DEFAULT NULL, p_rental_enabled boolean DEFAULT NULL, p_return_enabled boolean DEFAULT NULL)` | Staff | `boolean` | Yes |
 | `set_station_controls(p_actor_id bigint, p_station_id bigint, p_rental_enabled boolean DEFAULT NULL, p_return_enabled boolean DEFAULT NULL)` | Staff | `boolean` | Yes |
 | `get_station_availability(p_actor_id bigint, p_station_id bigint DEFAULT NULL)` | Rider or Staff | `TABLE (station_id, name, address, latitude, longitude, rental_enabled, return_enabled, regular_available, electric_available)` | No |
+| `list_bicycles(p_actor_id bigint, p_identifier text DEFAULT NULL, p_station_id bigint DEFAULT NULL, p_bicycle_type text DEFAULT NULL, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0)` | Staff | `TABLE (bicycle_id, identifier, bicycle_type, maintenance_state, placement, current_station_id, station_name, current_provider_id, battery_percentage)` | No |
 | `create_bicycle(p_actor_id bigint, p_identifier text, p_bicycle_type bicycle_type, p_maintenance_state maintenance_state, p_station_id bigint, p_battery_percentage numeric DEFAULT NULL)` | Staff | `bigint` (`bicycle_id`) | No |
 | `set_maintenance_state(p_actor_id bigint, p_bicycle_id bigint, p_maintenance_state maintenance_state)` | Staff | `boolean` | Yes |
 | `update_battery(p_actor_id bigint, p_bicycle_id bigint, p_battery numeric)` | Staff | `void` | No |

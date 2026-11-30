@@ -2,7 +2,7 @@
 -- Bicycle Rental: demonstration queries
 -- =============================================================================
 --
--- Prerequisites: all 30 migrations (V001-V030) applied and db/seeds/demo_seed.sql
+-- Prerequisites: all 31 migrations (V001-V031) applied and db/seeds/demo_seed.sql
 --
 -- How it works:
 --   * The script looks up ids once as the superuser, then switches to the
@@ -34,11 +34,6 @@ SELECT
     (SELECT account_id FROM bicycle_rental.account WHERE email = 'katarzyna.wojcik@bicyclerental.local')   AS kasia,
     (SELECT account_id FROM bicycle_rental.account WHERE email = 'anna.nowak@bicyclerental.local')         AS anna,
     (SELECT account_id FROM bicycle_rental.account WHERE email = 'piotr.zielinski@bicyclerental.local')    AS piotr,
-    (SELECT bicycle_id FROM bicycle_rental.bicycle WHERE identifier = 'BIKE-REG-001') AS reg1,
-    (SELECT bicycle_id FROM bicycle_rental.bicycle WHERE identifier = 'BIKE-REG-002') AS reg2,
-    (SELECT bicycle_id FROM bicycle_rental.bicycle WHERE identifier = 'BIKE-ELC-001') AS elc1,
-    (SELECT bicycle_id FROM bicycle_rental.bicycle WHERE identifier = 'BIKE-ELC-003') AS elc3,
-    (SELECT bicycle_id FROM bicycle_rental.bicycle WHERE identifier = 'BIKE-ELC-004') AS elc4,
     (SELECT station_id FROM bicycle_rental.station WHERE name = 'Central Station')      AS st_central,
     (SELECT station_id FROM bicycle_rental.station WHERE name = 'Market Square')        AS st_market,
     (SELECT station_id FROM bicycle_rental.station WHERE name = 'University Campus')    AS st_campus,
@@ -114,7 +109,7 @@ SELECT account_id, first_name, last_name, email, role, rider_status, block_reaso
 --           1 | Jan        | Kowalski  | jan.kowalski@bicyclerental.local | rider | active       | (null)
 -- (1 row)
 
-\echo '>> 1.4 Staff reads a rider profile'
+\echo '>> 1.4 Staff read a rider profile'
 SELECT account_id, first_name, last_name, role, rider_status
   FROM bicycle_rental.get_account(:anna, :marta);
 -- Expected output:
@@ -187,6 +182,54 @@ SELECT bicycle_type, price_per_block, block_length_seconds, currency
 
 SELECT tariff_id AS tariff_regular  FROM bicycle_rental.get_active_tariffs(:jan) WHERE bicycle_type = 'regular'  \gset
 SELECT tariff_id AS tariff_electric FROM bicycle_rental.get_active_tariffs(:jan) WHERE bicycle_type = 'electric' \gset
+
+\echo '>> 2.4 Staff list the fleet (every bicycle, with its station, maintenance state and battery)'
+SELECT bicycle_id, identifier, bicycle_type, maintenance_state, placement, station_name, battery_percentage
+  FROM bicycle_rental.list_bicycles(:anna);
+-- Expected output:
+--  bicycle_id |  identifier  | bicycle_type |      maintenance_state      |      placement       |   station_name    | battery_percentage
+-- ------------+--------------+--------------+-----------------------------+----------------------+-------------------+--------------------
+--           1 | BIKE-REG-001 | regular      | serviceable                 | station              | Market Square     |             (null)
+--           2 | BIKE-ELC-001 | electric     | serviceable                 | active_rental        | (null)            |                 85
+--           3 | BIKE-REG-002 | regular      | serviceable                 | station              | Old Town Drop-Off |             (null)
+--           4 | BIKE-REG-003 | regular      | serviceable                 | station              | Old Town Drop-Off |             (null)
+--           5 | BIKE-REG-004 | regular      | unavailable_for_maintenance | station              | University Campus |             (null)
+--           6 | BIKE-ELC-002 | electric     | serviceable                 | station              | University Campus |                 92
+--           7 | BIKE-ELC-003 | electric     | serviceable                 | station              | University Campus |                 20
+--           8 | BIKE-ELC-004 | electric     | serviceable                 | station              | University Campus |                 14
+--           9 | BIKE-ELC-005 | electric     | serviceable                 | station              | University Campus |             (null)
+--          10 | BIKE-ELC-006 | electric     | unavailable_for_maintenance | maintenance_provider | (null)            |                 48
+-- (10 rows)
+
+\echo '>> 2.5 Staff find a bicycle by the identifier on its frame (letter case is ignored)'
+SELECT bicycle_id, identifier, bicycle_type, placement, station_name, battery_percentage
+  FROM bicycle_rental.list_bicycles(:anna, 'bike-elc-004');
+-- Expected output:
+--  bicycle_id |  identifier  | bicycle_type | placement |   station_name    | battery_percentage
+-- ------------+--------------+--------------+-----------+-------------------+--------------------
+--           8 | BIKE-ELC-004 | electric     | station   | University Campus |                 14
+-- (1 row)
+
+-- The numeric ids used by the sections below come from the same function.
+SELECT
+    (SELECT bicycle_id FROM bicycle_rental.list_bicycles(:anna, 'BIKE-REG-001')) AS reg1,
+    (SELECT bicycle_id FROM bicycle_rental.list_bicycles(:anna, 'BIKE-REG-002')) AS reg2,
+    (SELECT bicycle_id FROM bicycle_rental.list_bicycles(:anna, 'BIKE-ELC-001')) AS elc1,
+    (SELECT bicycle_id FROM bicycle_rental.list_bicycles(:anna, 'BIKE-ELC-003')) AS elc3,
+    (SELECT bicycle_id FROM bicycle_rental.list_bicycles(:anna, 'BIKE-ELC-004')) AS elc4
+\gset
+
+\echo '>> 2.6 Filter by station and type: the electric bicycles at University Campus'
+SELECT bicycle_id, identifier, station_name, battery_percentage
+  FROM bicycle_rental.list_bicycles(:anna, p_station_id => :st_campus, p_bicycle_type => 'electric');
+-- Expected output:
+--  bicycle_id |  identifier  |   station_name    | battery_percentage
+-- ------------+--------------+-------------------+--------------------
+--           6 | BIKE-ELC-002 | University Campus |                 92
+--           7 | BIKE-ELC-003 | University Campus |                 20
+--           8 | BIKE-ELC-004 | University Campus |                 14
+--           9 | BIKE-ELC-005 | University Campus |             (null)
+-- (4 rows)
 
 
 -- =============================================================================
@@ -726,10 +769,17 @@ SELECT * FROM pg_temp.expect_error('P0002',
 --  P0002             | rental 2 not found
 -- (1 row)
 
-\echo '>> 8.9 Staff-only operations refuse a rider'
+\echo '>> 8.9 Staff-only operations refuse a rider (listing riders, looking up bicycles)'
 SELECT * FROM pg_temp.expect_error('42501',
     format('SELECT * FROM bicycle_rental.list_riders(%s)', :marta));
+SELECT * FROM pg_temp.expect_error('42501',
+    format('SELECT * FROM bicycle_rental.list_bicycles(%s)', :marta));
 -- Expected output:
+--  expected_sqlstate |    rejection_message
+-- -------------------+-------------------------
+--  42501             | operation not permitted
+-- (1 row)
+--
 --  expected_sqlstate |    rejection_message
 -- -------------------+-------------------------
 --  42501             | operation not permitted
@@ -816,4 +866,4 @@ SELECT * FROM pg_temp.expect_error('23000',
 --  23000             | Rental records cannot be deleted operationally
 -- (1 row)
 
-\echo '>> All demonstration queries ran.'
+\echo '>> Done. All demonstration queries ran.'
