@@ -139,12 +139,6 @@ The output ends with `BEGIN`, `SET`, `SET`, `DO`, `COMMIT` and two small tables:
 
 After seeding there are 6 accounts, 5 stations, and 10 bicycles.
 
-Check the result with:
-
-```sql
-SELECT account_id, email, role FROM bicycle_rental.account ORDER BY account_id;
-```
-
 ### 8. Application and setup roles
 
 The migrations create two roles that cannot log in by themselves. [Access control](docs/access-control.md) explains them in full.
