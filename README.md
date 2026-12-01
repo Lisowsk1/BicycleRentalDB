@@ -1,8 +1,22 @@
 # Bicycle Rental
 
-A PostgreSQL 18 database project using Docker and Flyway. The migrations create the `bicycle_rental` schema, tariff and audit tables, and initial regular/electric tariffs. Everyone runs their own database; Git shares the SQL changes.
+A PostgreSQL 18 database project using Docker and Flyway for a bicycle sharing system. The migrations (`V001`-`V031`) create the `bicycle_rental` schema: accounts and riders, stations and bicycles, rentals and simulated payments, fault reports and maintenance, bicycle transfers, an audit log, and the application and setup roles. All functionality is exposed as database functions. Everyone runs their own database; Git shares the SQL changes.
 
 The commands below use **PowerShell**. Run them from the project folder containing [compose.yml](compose.yml). Replace anything in `<angle-brackets>` with your own value before running a command.
+
+## Fast way to run demo queries
+
+With Docker running and `.env` created (steps 1-3 below), these commands build the complete database from scratch, load the demo data, and run every demonstration query. **The first command permanently deletes your local database data.**
+
+```powershell
+docker compose down --volumes
+docker compose up -d --wait --wait-timeout 120 db
+docker compose run --rm flyway migrate
+Get-Content -Raw db/seeds/demo_seed.sql | docker compose exec -T db sh -c 'psql --username=$POSTGRES_USER --dbname=$POSTGRES_DB --set=ON_ERROR_STOP=1'
+Get-Content -Raw db/seeds/demo_queries.sql | docker compose exec -T db sh -c 'psql --username=$POSTGRES_USER --dbname=$POSTGRES_DB --set=ON_ERROR_STOP=1'
+```
+
+The last command ends with `>> Done. All demonstration queries ran.` On Linux or macOS, replace `Get-Content -Raw <file> | docker compose ...` with `docker compose ... < <file>`. Steps 5, 7, 8 and 9 below explain each part.
 
 ## First start
 
@@ -49,15 +63,6 @@ POSTGRES_PASSWORD=replace_with_your_local_password
 POSTGRES_PORT=5432
 ```
 
-Think of the database as a locked house:
-
-| Setting | Meaning |
-| --- | --- |
-| `POSTGRES_DB` | The database's name |
-| `POSTGRES_USER` | Your database login name |
-| `POSTGRES_PASSWORD` | The login's secret password |
-| `POSTGRES_PORT` | The door number, usually `5432` |
-
 [.env.example](.env.example) is the shared blank instruction card. `.env` is your private filled-in copy, ignored by Git. Each friend can choose a different password because each database is separate. These are database credentials, not your GitHub login.
 
 ### 4. Start the database
@@ -79,7 +84,19 @@ docker compose run --rm flyway validate
 docker compose run --rm flyway info
 ```
 
-All three commands should finish successfully. The migration list should show versions `001`, `002`, and `003` as **Success**, with no pending migrations (plus any newer migrations added by the team). Flyway stores its history in `public.flyway_schema_history`; project tables are in `bicycle_rental`.
+All three commands should finish successfully. `flyway info` should list versions `001` through `031` as **Success**, with no pending migrations (plus any newer migrations the team adds after `031`). Flyway stores its history in `public.flyway_schema_history`; project tables are in `bicycle_rental`.
+
+| Versions | What they add |
+| --- | --- |
+| `001`-`003` | Schema, tariff and audit tables, the two initial tariffs |
+| `004`-`006` | Accounts: rider and staff tables, integrity triggers, registration, sign-in, blocking |
+| `007`-`010` | Stations and bicycles (regular and electric), station management operations |
+| `011`-`017` | Rentals and payments: tables, triggers, sample data, rental operations, simulated payment processing |
+| `018`-`020` | Fault reports and maintenance: tables, triggers, operations |
+| `021` | Bicycle transfers between stations and the movement history |
+| `022`-`024` | Access control: `bicycle_app` and `bicycle_setup` roles, hardened setup guard, remaining operations (tariffs, retention purge, reset) |
+| `025`-`030` | Audit completion and routine privilege clean-up |
+| `031` | Staff bicycle lookup (`list_bicycles`) |
 
 ### 6. Open the database
 
@@ -89,7 +106,7 @@ You can use the included `psql` terminal:
 docker compose exec db sh -c 'psql --username=$POSTGRES_USER --dbname=$POSTGRES_DB'
 ```
 
-Type `\dn` to list schemas and `\dt bicycle_rental.*` to list project tables. You should see `tariff`, `audit_entry`, and `audit_detail`. Check the seed data with:
+Type `\dn` to list schemas and `\dt bicycle_rental.*` to list project tables. You should see 19 tables, among them `account`, `bicycle`, `rental`, `payment`, `tariff`, and `audit_entry`. Check the seed data with:
 
 ```sql
 SELECT bicycle_type, price_per_block, block_length_seconds, currency
@@ -110,6 +127,26 @@ Alternatively, connect from a database client such as pgAdmin or DBeaver:
 | Password | Your `POSTGRES_PASSWORD` |
 | Project schema | `bicycle_rental` |
 
+### 7. Load the demo dataset
+
+The migrations include a small baseline (two tariffs, `Central Station`, `Market Square`, rider Jan Kowalski, two bicycles, and two rentals). [db/seeds/demo_seed.sql](db/seeds/demo_seed.sql) adds a fuller dataset on top of it, created through the same operation functions the application uses:
+
+```powershell
+Get-Content -Raw db/seeds/demo_seed.sql | docker compose exec -T db sh -c 'psql --username=$POSTGRES_USER --dbname=$POSTGRES_DB --set=ON_ERROR_STOP=1'
+```
+
+The output ends with `BEGIN`, `SET`, `SET`, `DO`, `COMMIT` and two small tables: `pending | t` (a payment whose result is uncertain) and `failed | f` (a failed payment). Running the seed again is safe: it prints `Demo seed already applied; skipping.` and changes nothing. It must run as the `POSTGRES_USER` login (a superuser) or a `bicycle_setup` login, because it uses the privileged setup path.
+
+After seeding there are 6 accounts, 5 stations, and 10 bicycles.
+
+### 8. Application and setup roles
+
+The migrations create two roles that cannot log in by themselves. [Access control](docs/access-control.md) explains them in full.
+
+### 9. Run the demonstration queries
+
+The demonstration queries walk through every major workflow as the application role. [Demonstration queries](docs/demonstration-queries.md) explains each section and how to run it.
+
 ## Work on the project
 
 ### 1. Get the latest changes and create a branch
@@ -128,7 +165,7 @@ Use a new branch name for each task. Pulling Git changes downloads migration fil
 
 ### 2. Make your SQL change
 
-Agree on the next available version with the team. Versions `001` through `003` already exist. Create a new SQL file in [db/migrations](db/migrations), for example `V004_short_description.sql` if that version has not been reserved.
+Agree on the next available version with the team. Versions `001` through `031` already exist. Create a new SQL file in [db/migrations](db/migrations), for example `V032_short_description.sql` if that version has not been reserved.
 
 Use **one underscore** between the version and description. Write project objects with the `bicycle_rental.` schema prefix. Preserve migrations already merged or shared; add a new migration to change their result. Changes made only in a database GUI will not reach your friends.
 
@@ -170,6 +207,10 @@ Your database data stays saved. Next time, start Docker Desktop and run `docker 
 - [Access control and database roles](docs/access-control.md): `bicycle_app`, `bicycle_setup`, grants, retention purge
 - [Bicycle movements](docs/bicycle-movements.md): station transfers, maintenance handover and return, history
 - [Payments](docs/payments.md) and [audit integration](docs/audit-integration.md)
+- [Database operations reference](docs/operations.md): every function and procedure, who may call it, and what it returns
+- [Data dictionary](docs/data-dictionary.md)
+- [Requirement checklist](docs/requirement-checklist.md)
+- [Demonstration queries](docs/demonstration-queries.md): the [script](db/seeds/demo_queries.sql) and what it shows; also the [demo seed](db/seeds/demo_seed.sql)
 - [Entity-relationship diagram](docs/diagrams/Bike%20Rental%20v2%20ERD.mmd)
 - Requirements: [docs/requirements](docs/requirements/Bicycle_Rental_V2.pdf)
 
@@ -208,6 +249,8 @@ docker compose down --volumes
 docker compose up -d --wait db
 docker compose run --rm flyway migrate
 ```
+
+Repeat steps 7-9 afterwards to reload the demo data and re-run the demonstration queries.
 
 See [simulated payment usage and recovery](docs/payments.md) for the payment procedure,
 transaction boundaries, and retry behavior.
