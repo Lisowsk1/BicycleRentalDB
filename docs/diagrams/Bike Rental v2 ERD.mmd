@@ -1,5 +1,11 @@
 erDiagram
     %% Table-level constraints and indexes from Lucid appear below their tables as source comments.
+    %%
+    %% - Internal Payment-Adapter Tables Omitted:
+    %%     * payment_simulator_scenario and payment_simulator_record (V016) are
+    %%       internal payment-simulator state tables omitted from this domain ERD;
+    %%       see docs/data-dictionary.md for their complete specifications.
+    %%
     %% ==========================================
     %% GROUP 1: ACCOUNTS, RENTALS & BILLING
     %% ==========================================
@@ -232,10 +238,11 @@ erDiagram
     AuditEntry {
         bigint audit_id PK
         bigint staff_id FK
-        enum action_type "rider_block | rider_unblock | station_create | station_update | maintenance_handover | maintenance_return | maintenance_state_update | staff_return"
-        enum primary_record_type "Rider | Bicycle | Station | Rental"
+        enum action_type "rider_block | rider_unblock | station_create | station_update | maintenance_handover | maintenance_return | maintenance_state_update | staff_return | fault_report_submit | fault_report_link | fault_report_review | maintenance_job_open | maintenance_job_assign | maintenance_job_start | maintenance_job_complete | maintenance_job_cancel | maintenance_task_add | maintenance_task_complete"
+        enum primary_record_type "Rider | Bicycle | Station | Rental | FaultReportt | MaintenanceJob"
         bigint primary_record_id
         UTC_timestamp created_at
+	varchar operation_type
     }
     %% IDX: (created_at DESC)
     %% IDX: (staff_id, created_at DESC)
@@ -248,7 +255,7 @@ erDiagram
     AuditDetail {
         bigint audit_id PK, FK
         integer detail_no PK
-        enum subject_record_type "Rider | Bicycle | Station | Rental"
+        enum subject_record_type "Rider | Bicycle | Station | Rental | FaultReportt | MaintenanceJob"
         bigint subject_record_id
         varchar field_name
         json previous_value "nullable"
