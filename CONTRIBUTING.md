@@ -2,15 +2,6 @@
 
 Each contributor runs their own PostgreSQL container and data volume using [compose.yml](compose.yml). Git shares the SQL migrations, configuration, and documentation. Database contents and local passwords stay on each person's machine.
 
-## Repository access (owner)
-
-1. Create a repository on GitHub. Use an empty repository when publishing this existing folder.
-2. Commit and push the scaffold from this folder. Before committing, check `git status --short` and confirm `.env` is ignored with `git check-ignore .env`.
-3. In the GitHub repository, open **Settings > Collaborators** and invite the team by GitHub username. Each friend must accept their invitation.
-4. Share the repository's clone URL. Set the default branch in GitHub and have everyone use that branch as the base for their work.
-5. Once GitHub Actions has run successfully, consider protecting the default branch: require pull requests and the `Database setup` check before merging, where your GitHub plan supports these settings.
-
-No GitHub remote is configured in this scaffold. The repository owner must create or choose the shared repository before the team can push or open pull requests.
 
 ## Join the project
 
