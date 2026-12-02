@@ -212,7 +212,7 @@ Your database data stays saved. Next time, start Docker Desktop and run `docker 
 - [Requirement checklist](docs/requirement-checklist.md)
 - [Demonstration queries](docs/demonstration-queries.md): the [script](db/seeds/demo_queries.sql) and what it shows; also the [demo seed](db/seeds/demo_seed.sql)
 - [Entity-relationship diagram](docs/diagrams/Bike%20Rental%20v2%20ERD.mmd)
-- Requirements: [docs/requirements](docs/requirements/Bicycle_Rental_V2.pdf)
+- Requirements: [docs/requirements](docs/requirements/Bicycle_rental_REQ.pdf)
 
 ## Troubleshooting and local reset
 
@@ -255,4 +255,4 @@ Repeat steps 7-9 afterwards to reload the demo data and re-run the demonstration
 See [simulated payment usage and recovery](docs/payments.md) for the payment procedure,
 transaction boundaries, and retry behavior.
 
-The [requirements specification](docs/requirements/Bicycle_Rental_V2.pdf) describes the planned project features.
+The [requirements specification](docs/requirements/Bicycle_rental_REQ.pdf) describes the planned project features.
